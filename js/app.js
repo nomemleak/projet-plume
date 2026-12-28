@@ -392,6 +392,10 @@
       icone: icone('<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.5h.01"/>') }
   ];
 
+  // Posé par js/theme.js : application Android, ou site installé sur l'écran d'accueil.
+  var APPLI = document.documentElement.classList.contains("appli");
+  if (APPLI) ONGLETS[4].titre = "À propos";
+
   var ICONE_SERIE = icone('<path d="M12 3c.5 3.5 5.5 5.5 5.5 11a5.5 5.5 0 0 1-11 0c0-2 1-3.5 2-4.5.3 1.3 1 2 1.8 2.3C10 9 10.3 5.500 12 3z"/>');
 
   /* --- Thème clair ou sombre (sans choix : celui de l'appareil) --- */
@@ -428,6 +432,7 @@
     app.innerHTML = html;
     window.scrollTo(0, 0);
     document.body.classList.toggle("en-session", onglet === null);
+    document.body.classList.toggle("a-propos", onglet === "projet");
     majOnglets(onglet);
     var s = serieActuelle();
     document.getElementById("serie").innerHTML = s > 0 ? ICONE_SERIE + " " + s + " j" : "";
@@ -668,7 +673,95 @@
     return regleSuivante();
   }
 
+  function carteReprise(suivante) {
+    if (!suivante) {
+      return '<div class="carte-continuer"><h2>Bravo !</h2><p class="bravo">' + (parcoursChoisi() === "perso"
+        ? "Votre parcours personnalisé est terminé. Choisissez maintenant le parcours de votre niveau, plus bas."
+        : "Tout ce parcours est acquis. Continuez les révisions, ou choisissez un autre parcours plus bas.") + "</p></div>";
+    }
+    var st = statut(suivante);
+    return '<div class="carte-continuer"><span class="etiquette">' + (st === "en-cours" ? "Reprendre · " : "") + esc(suivante.categorie.titre + (APPLI ? "" : " · " + suivante.sous.titre)) + "</span>"
+      + "<h2>" + esc(suivante.titre) + "</h2>"
+      + '<p class="regle-resume">' + esc(suivante.resume) + "</p>" + barre(maitrise(suivante))
+      + '<div class="ligne-boutons">' + lien("/session/" + encodeURIComponent(suivante.id), st === "nouvelle" ? "Commencer" : "Continuer", "bouton principal")
+      + lien("/regles/" + encodeURIComponent(suivante.id), "Lire la fiche", "bouton") + "</div></div>";
+  }
+
+  function choixParcours() {
+    var pc = parcoursChoisi();
+    return '<div class="filtres" role="group" aria-label="Choisir un parcours">'
+      + PARCOURS.map(function (p) {
+        if (p.id === "perso" && !etat.test) return '<a class="puce" href="/test">Mon parcours (après le test)</a>';
+        return '<button class="puce' + (pc === p.id ? " active" : "") + '" data-parcours="' + p.id + '" aria-pressed="' + (pc === p.id) + '">' + esc(p.titre) + "</button>";
+      }).join("") + "</div>";
+  }
+
+  // Seulement les prochaines règles ; un bouton montre le reste.
+  function listeDuParcours(listeParcours, suivante) {
+    var debut = Math.max(0, listeParcours.indexOf(suivante)), cachees = 0;
+    var html = '<ol class="parcours">';
+    listeParcours.forEach(function (r, i) {
+      var st = statut(r), cacher = i < debut || i >= debut + TAILLE_APERCU;
+      if (cacher) cachees++;
+      html += '<li class="st-' + st + (r === suivante ? " courante" : "") + '"' + (cacher ? " hidden" : "") + '><a href="/regles/' + encodeURIComponent(r.id) + '">'
+        + '<span class="pastille" aria-hidden="true">' + (st === "acquise" || st === "test" ? "✔" : i + 1) + "</span>"
+        + '<span class="parcours-titre">' + esc(r.titre) + '<small>' + esc(r.categorie.titre) + "</small></span></a></li>";
+    });
+    html += "</ol>";
+    if (cachees) html += '<button class="bouton voir-parcours" data-action="voir-parcours">Voir les ' + listeParcours.length + " règles du parcours</button>";
+    return html;
+  }
+
+  /* --- Accueil de l'application : ce qu'il y a à faire aujourd'hui, sans présentation du projet --- */
+  var ICONES_TUILES = {
+    revisions: ONGLETS[2].icone,
+    dictee: icone('<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><path d="M4 14h3v6H5.5A1.5 1.5 0 0 1 4 18.5zM20 14h-3v6h1.5a1.5 1.5 0 0 0 1.5-1.5z"/>'),
+    erreurs: icone('<circle cx="12" cy="12" r="8.5"/><path d="M9 9l6 6M15 9l-6 6"/>'),
+    test: icone('<path d="M10 6h10M10 12h10M10 18h10"/><path d="M3.5 6l1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17"/>'),
+    cours: ONGLETS[1].icone
+  };
+  function tuile(href, cle, titre, detail, active) {
+    return '<a class="tuile' + (active ? " active" : "") + '" href="' + href + '"><span class="cat-icone" aria-hidden="true">' + ICONES_TUILES[cle] + "</span>"
+      + "<strong>" + titre + "</strong><span>" + detail + "</span></a>";
+  }
+  function pluriel(n, mot) { return n + " " + mot + (n > 1 ? "s" : ""); }
+
+  function vueAccueilAppli() {
+    var suivante = regleAReprendre();
+    var revs = revisionsDues(null).length, erreurs = erreursRecentes().length;
+    var debutant = Object.keys(etat.exos).length === 0 && !etat.testFait;
+    var serie = serieActuelle(), taille = Math.min(TAILLE_TEST, REGLES.length);
+    var html = '<section class="accueil accueil-appli">';
+
+    if (debutant) {
+      html += "<h1>Bienvenue</h1>"
+        + '<div class="carte-continuer"><span class="etiquette">Pour commencer</span><h2>Trouvez votre niveau</h2>'
+        + '<p class="regle-resume">' + taille + " questions pour repérer ce que vous savez déjà.</p>"
+        + '<div class="ligne-boutons">' + lien("/test", "Passer le test", "bouton principal") + lien("/session/a-a", "Partir de zéro", "bouton") + "</div></div>";
+    } else {
+      html += "<h1>Aujourd'hui</h1>" + '<p class="sous-titre">' + (!serie ? "Quelques minutes suffisent."
+        : etat.dernierJour === aujourdhui() ? "C'est fait pour aujourd'hui, bravo !"
+        : "Un exercice suffit pour garder votre série.") + "</p>"
+        + (apprendLeFrancais() && leconAReprendre() ? carteLecon(leconAReprendre()) : carteReprise(suivante));
+    }
+
+    html += '<h2 class="titre-section">S\'entraîner</h2><div class="tuiles">'
+      + tuile(revs ? "/revisions" : "/reviser", "revisions", "Révisions", revs ? pluriel(revs, "exercice") : "Rien aujourd'hui", revs)
+      + tuile("/dictee", "dictee", "Dictée", lectureVocale() ? TAILLE_DICTEE + " phrases à écrire" : "Pas de voix française", false)
+      + tuile(erreurs ? "/erreurs" : "/reviser", "erreurs", "Mes erreurs", erreurs ? erreurs + " à refaire" : "Aucune", erreurs)
+      + (debutant ? tuile("/cours", "cours", "Cours", REGLES.length + " règles", false)
+        : !etat.testFait ? tuile("/test", "test", "Test de niveau", taille + " questions", false)
+        : tuile("/bilan", "test", "Bilan", Math.min(TAILLE_BILAN, reglesDuParcours(parcoursChoisi()).length) + " questions", false))
+      + "</div>";
+
+    html += '<h2 class="titre-section" id="parcours">Votre parcours</h2>' + choixParcours()
+      + listeDuParcours(reglesDuParcours(parcoursChoisi()), suivante);
+    if (!apprendLeFrancais() || !leconAReprendre()) html += carteFle();
+    afficher(html + "</section>", "accueil");
+  }
+
   function vueAccueil() {
+    if (APPLI) return vueAccueilAppli();
     var suivante = regleAReprendre();
     var revs = revisionsDues(null).length;
     var acquises = REGLES.filter(function (r) { return statut(r) === "acquise"; }).length;
@@ -681,17 +774,8 @@
       html += PAGES.accueil.html + '<p class="depart-projet">' + lien("/projet", "Découvrir le projet", "lien-discret") + "</p>";
     } else if (apprendLeFrancais() && leconAReprendre()) {
       html += carteLecon(leconAReprendre()) + '<p>' + lien("/fle", "Toutes les leçons de français", "lien-discret") + "</p>";
-    } else if (suivante) {
-      var st = statut(suivante);
-      html += '<div class="carte-continuer"><span class="etiquette">' + (st === "en-cours" ? "Reprendre · " : "") + esc(suivante.categorie.titre + " · " + suivante.sous.titre) + "</span>"
-        + "<h2>" + esc(suivante.titre) + "</h2>"
-        + '<p class="regle-resume">' + esc(suivante.resume) + "</p>" + barre(maitrise(suivante))
-        + '<div class="ligne-boutons">' + lien("/session/" + encodeURIComponent(suivante.id), st === "nouvelle" ? "Commencer" : "Continuer", "bouton principal")
-        + lien("/regles/" + encodeURIComponent(suivante.id), "Lire la fiche", "bouton") + "</div></div>";
     } else {
-      html += '<div class="carte-continuer"><h2>Bravo !</h2><p class="bravo">' + (parcoursChoisi() === "perso"
-        ? "Votre parcours personnalisé est terminé. Choisissez maintenant le parcours de votre niveau, plus bas."
-        : "Tout ce parcours est acquis. Continuez les révisions, ou choisissez un autre parcours plus bas.") + "</p></div>";
+      html += carteReprise(suivante);
     }
 
     if (!debutant) html += '<div class="stats">'
@@ -707,26 +791,11 @@
 
     var pc = parcoursChoisi(), listeParcours = reglesDuParcours(pc);
     html += '<h2 class="titre-section" id="parcours">Parcours conseillé</h2>'
-      + '<div class="filtres" role="group" aria-label="Choisir un parcours">'
-      + PARCOURS.map(function (p) {
-        if (p.id === "perso" && !etat.test) return '<a class="puce" href="/test">Mon parcours (après le test)</a>';
-        return '<button class="puce' + (pc === p.id ? " active" : "") + '" data-parcours="' + p.id + '" aria-pressed="' + (pc === p.id) + '">' + esc(p.titre) + "</button>";
-      }).join("") + "</div>"
+      + choixParcours()
       + '<p class="note">' + (pc === "perso"
         ? "Les règles des thèmes où le test a révélé une erreur (" + listeParcours.length + " règles). Refaites le test pour mettre ce parcours à jour."
         : "Les " + listeParcours.length + " règles de ce niveau, dans un ordre progressif qui mélange les thèmes.")
-      + " Vous pouvez aussi choisir librement dans l'onglet Cours.</p><ol class=\"parcours\">";
-    // Seulement les prochaines règles ; un bouton montre le reste.
-    var debut = Math.max(0, listeParcours.indexOf(suivante)), cachees = 0;
-    listeParcours.forEach(function (r, i) {
-      var st = statut(r), cacher = i < debut || i >= debut + TAILLE_APERCU;
-      if (cacher) cachees++;
-      html += '<li class="st-' + st + (r === suivante ? " courante" : "") + '"' + (cacher ? " hidden" : "") + '><a href="/regles/' + encodeURIComponent(r.id) + '">'
-        + '<span class="pastille" aria-hidden="true">' + (st === "acquise" || st === "test" ? "✔" : i + 1) + "</span>"
-        + '<span class="parcours-titre">' + esc(r.titre) + '<small>' + esc(r.categorie.titre) + "</small></span></a></li>";
-    });
-    html += "</ol>";
-    if (cachees) html += '<button class="bouton voir-parcours" data-action="voir-parcours">Voir les ' + listeParcours.length + " règles du parcours</button>";
+      + " Vous pouvez aussi choisir librement dans l'onglet Cours.</p>" + listeDuParcours(listeParcours, suivante);
     var restantes = listeParcours.filter(function (r) { return statut(r) !== "acquise" && statut(r) !== "test"; }).length;
     var dernierBilan = etat.bilans && etat.bilans[pc];
     if (listeParcours.length) {
@@ -963,7 +1032,7 @@
     }
     html += "</div>";
 
-    html += '<div class="encart"><h2>Dictée</h2><p>' + TAILLE_DICTEE + " phrases courtes, lues à voix haute par votre navigateur, prises dans les règles de votre parcours. "
+    html += '<div class="encart"><h2>Dictée</h2><p>' + TAILLE_DICTEE + " phrases courtes, lues à voix haute par votre appareil, prises dans les règles de votre parcours. "
       + "Écoutez, écrivez, puis comparez.</p>" + lien("/dictee", "Commencer une dictée", "bouton principal") + "</div>";
 
     html += '<h2 class="titre-section">Entraînement mélangé par thème</h2><div class="grille-categories">';
@@ -998,7 +1067,8 @@
     } else {
       html += '<p class="etat-ko">✘ Ce navigateur refuse d\'enregistrer (navigation privée ou stockage plein). Votre progression sera perdue à la fermeture de la page : exportez-la.</p>';
     }
-    if (stockage.persistant === true) html += '<p class="note">Stockage protégé : le navigateur s\'est engagé à ne pas effacer ces données automatiquement.</p>';
+    if (window.PlumeAndroid) html += '<p class="note">Elle reste dans l\'application et n\'est jamais envoyée sur Internet. Avant de désinstaller l\'application ou de changer de téléphone, exportez-la.</p>';
+    else if (stockage.persistant === true) html += '<p class="note">Stockage protégé : le navigateur s\'est engagé à ne pas effacer ces données automatiquement.</p>';
     else if (stockage.persistant === false) html += '<p class="note">Stockage non protégé : le navigateur peut effacer ces données s\'il manque de place. Pensez à exporter.</p>';
     html += '<div class="ligne-boutons"><button class="bouton petit principal" data-action="exporter">Exporter (fichier .json)</button>'
       + '<label class="bouton petit">Importer<input type="file" accept="application/json,.json" data-action="importer" hidden></label>'
@@ -1024,7 +1094,7 @@
     html += '<div class="encart"><h2>Test de positionnement</h2><p>' + (etat.testFait ? "Vous l'avez déjà passé. Vous pouvez le refaire pour mettre à jour votre parcours." : "Quinze questions sur l'ensemble des thèmes, pour repérer ce que vous savez déjà.")
       + "</p>" + lien("/test", etat.testFait ? "Refaire le test" : "Passer le test", "bouton") + "</div>";
 
-    html += PAGES.progression.html;
+    if (!window.PlumeAndroid) html += PAGES.progression.html;
     html += '<p class="note">' + lien("/projet", "Le Projet Plume : présentation, licences et sources") + "</p></section>";
     afficher(html, "progres");
   }
@@ -1528,7 +1598,7 @@
       html += '<p class="consigne">Écoutez la phrase, puis écrivez-la.</p>'
         + (lectureVocale() ? '<div class="ligne-boutons dictee-ecoute"><button class="bouton" data-action="ecouter">▶ Écouter</button>'
           + '<button class="bouton" data-action="ecouter-lent">Plus lentement</button></div>'
-          : '<p class="note">Votre navigateur ne sait pas lire un texte à voix haute : la dictée n\'est pas disponible ici.</p>')
+          : '<p class="note">Cet appareil ne sait pas lire le français à voix haute : la dictée n\'est pas disponible ici.</p>')
         + '<form class="saisie dictee" data-action="valider-dictee" autocomplete="off">'
         + '<textarea id="saisie" rows="3" autocapitalize="sentences" autocorrect="off" spellcheck="false" aria-label="Votre phrase" placeholder="Écrivez la phrase entendue"></textarea>'
         + '<button class="bouton principal" type="submit">Valider</button></form>';
