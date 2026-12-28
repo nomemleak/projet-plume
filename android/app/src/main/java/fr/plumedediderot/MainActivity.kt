@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.graphics.Insets
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -16,6 +17,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
 import android.widget.Toast
 import android.window.OnBackInvokedDispatcher
 import java.io.FileNotFoundException
@@ -46,20 +48,27 @@ class MainActivity : Activity() {
   override fun onCreate(etat: Bundle?) {
     super.onCreate(etat)
     web = WebView(this)
-    setContentView(web)
+    // Une WebView ignore ses propres marges intérieures : c'est son conteneur qui les porte.
+    val cadre = FrameLayout(this)
+    cadre.addView(web)
+    setContentView(cadre)
 
-    // Android 15 affiche l'application sous les barres système : on décale la page.
-    web.setOnApplyWindowInsetsListener { vue, encarts ->
-      val barres = if (Build.VERSION.SDK_INT >= 30) {
-        encarts.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-          .let { intArrayOf(it.left, it.top, it.right, it.bottom) }
+    // Android 15 affiche l'application sous les barres système et le clavier : on décale la page.
+    // Les marges déjà appliquées sont remises à zéro, sinon la WebView les ajouterait une 2e fois.
+    cadre.setOnApplyWindowInsetsListener { vue, encarts ->
+      if (Build.VERSION.SDK_INT >= 30) {
+        val types = WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or
+          WindowInsets.Type.ime()
+        val marges = encarts.getInsets(types)
+        vue.setPadding(marges.left, marges.top, marges.right, marges.bottom)
+        WindowInsets.Builder(encarts).setInsets(types, Insets.NONE).build()
       } else {
         @Suppress("DEPRECATION")
-        intArrayOf(encarts.systemWindowInsetLeft, encarts.systemWindowInsetTop,
+        vue.setPadding(encarts.systemWindowInsetLeft, encarts.systemWindowInsetTop,
           encarts.systemWindowInsetRight, encarts.systemWindowInsetBottom)
+        @Suppress("DEPRECATION")
+        encarts.consumeSystemWindowInsets()
       }
-      vue.setPadding(barres[0], barres[1], barres[2], barres[3])
-      encarts
     }
 
     web.settings.apply {

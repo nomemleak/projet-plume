@@ -7,6 +7,9 @@
     <item name="android:windowBackground">@color/plume_vert</item>
     <item name="android:statusBarColor">@color/plume_vert</item>
     <item name="android:navigationBarColor">@color/plume_vert</item>
+    <!-- Barres vertes : icônes blanches, même en thème clair. -->
+    <item name="android:windowLightStatusBar">false</item>
+    <item name="android:windowLightNavigationBar">false</item>
     <item name="android:colorAccent">@color/plume_vert</item>
   </style>
 </resources>
