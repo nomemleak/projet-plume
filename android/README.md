@@ -45,8 +45,9 @@ On peut aussi ouvrir le dossier `android/` dans Android Studio.
 
 Le workflow `.github/workflows/android.yml` construit l'APK sans rien installer :
 
-- **À chaque push** : un APK automatique, publié dans les *Releases* (une par branche, remplacée à
-  chaque fois). Il se met à jour par-dessus le précédent et garde la progression. Sa clé
+- **À chaque push** : un APK automatique, publié dans les *Releases* sous son numéro de version
+  (`0.1.0.12` : `versionName`, puis le numéro de construction). Seuls les trois derniers sont
+  gardés. Il se met à jour par-dessus le précédent et garde la progression. Sa clé
   (`app/essai.keystore`) est publique : ne l'installer que depuis ce dépôt. Pour une
   *pull request*, il est seulement en bas de la page de l'exécution (onglet *Actions*).
 - **Quand on pousse une étiquette `android-…`** : un APK signé avec la clé privée du projet, joint à
@@ -56,7 +57,8 @@ Le workflow `.github/workflows/android.yml` construit l'APK sans rien installer 
   `git tag android-0.1.0 && git push origin android-0.1.0`.
 
 Dans les deux cas, `…/releases/latest/download/plume.apk` mène toujours au bon fichier : la dernière
-version signée ou, tant qu'il n'y en a pas, le dernier APK automatique.
+version signée ou, tant qu'il n'y en a pas, le dernier APK automatique. Obtainium suit la même
+règle : ajouter l'adresse du dépôt suffit pour recevoir les mises à jour.
 
 ### Clé de signature (une seule fois)
 

@@ -4,6 +4,13 @@
 
 **Essayer en ligne : https://plumedediderot.fr**
 
+<p>
+  <a href="https://github.com/Ellasce/projet-plume/releases/latest/download/plume.apk"><img src="docs/boutons/apk.svg" alt="Télécharger l'APK (Android 8 ou plus)" height="58"></a>
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/Ellasce/projet-plume"><img src="docs/boutons/obtainium.svg" alt="Ajouter à Obtainium pour les mises à jour automatiques" height="58"></a>
+</p>
+
+L'application Android marche entièrement hors ligne et ne demande aucune permission ([en savoir plus](android/README.md)).
+
 <p align="center">
   <img src="docs/captures/accueil.png" alt="Page d'accueil du Projet Plume" width="32%">
   <img src="docs/captures/exercice.png" alt="Un exercice et sa correction" width="32%">
