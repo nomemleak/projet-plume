@@ -4,7 +4,13 @@ Variante Android de La Plume de Diderot : une application native minimale (Kotli
 `WebView`, **aucune dépendance** hors Kotlin) qui embarque le site construit dans l'APK.
 
 - **Entièrement hors ligne**, **aucune permission** (même pas Internet).
-- La progression reste dans l'application (localStorage de la WebView), comme sur le site.
+- La progression reste dans l'application (localStorage de la WebView), comme sur le site. Une
+  mise à jour la garde.
+- Si on désinstalle l'application, Android propose de garder ses données (Android 10 et plus) :
+  cochée, cette case permet de reprendre directement après une réinstallation.
+- Sinon, une copie automatique reste dans `Documents/Plume/progression-plume.json` (Android 10 et
+  plus, toujours sans permission). Android interdit à une application réinstallée de relire seule
+  cette copie : il faut toucher « Importer » et la choisir.
 - Export / import de la progression : sélecteurs de fichiers du système (pont `PlumeAndroid`
   utilisé par `js/app.js`).
 - Dictée et bouton « Écouter » : la WebView n'a pas de synthèse vocale, le même pont utilise donc
@@ -40,8 +46,9 @@ On peut aussi ouvrir le dossier `android/` dans Android Studio.
 Le workflow `.github/workflows/android.yml` construit l'APK sans rien installer :
 
 - **À chaque modification** : un APK d'essai, à télécharger en bas de la page de l'exécution
-  (onglet *Actions*). Sa clé change à chaque fois : pour installer un nouvel APK d'essai, il faut
-  désinstaller l'ancien, ce qui efface la progression (l'exporter avant).
+  (onglet *Actions*). Il s'appelle « Plume essai », s'installe à côté de la version publiée et se
+  met à jour par-dessus le précédent. Sa clé (`app/essai.keystore`) est publique : n'installer que
+  les APK d'essai qui viennent de ce dépôt.
 - **Quand on pousse une étiquette `android-…`** : un APK signé, joint à une *release* GitHub.
   Augmenter d'abord `versionCode` et `versionName` dans `app/build.gradle.kts`, puis
   `git tag android-0.1.0 && git push origin android-0.1.0`.

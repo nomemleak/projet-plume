@@ -21,6 +21,14 @@ android {
   // d'environnement (voir android/README.md) et ne sont jamais dans le dépôt.
   val fichierCle = System.getenv("PLUME_CLE_FICHIER")
   signingConfigs {
+    // Clé des APK d'essai, publique et toujours la même : un nouvel APK d'essai s'installe
+    // par-dessus l'ancien et garde la progression. Elle ne signe jamais la version publiée.
+    getByName("debug") {
+      storeFile = file("essai.keystore")
+      storePassword = "android"
+      keyAlias = "androiddebugkey"
+      keyPassword = "android"
+    }
     if (!fichierCle.isNullOrEmpty()) create("publication") {
       storeFile = file(fichierCle)
       storePassword = System.getenv("PLUME_CLE_MOT_DE_PASSE")
@@ -30,6 +38,7 @@ android {
   }
 
   buildTypes {
+    debug { applicationIdSuffix = ".essai" }
     release {
       signingConfig = signingConfigs.findByName("publication")
       isMinifyEnabled = true

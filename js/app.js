@@ -165,7 +165,26 @@
     } catch (err) {
       stockage.ok = false;
     }
+    prevoirCopie();
   }
+
+  // Application Android : une copie dans Documents/Plume, que la désinstallation n'efface pas.
+  // Une progression vide n'est jamais copiée : « Réinitialiser » laisse la dernière copie intacte.
+  var copiePrevue = null;
+  function copieAutomatique() {
+    return !!(window.PlumeAndroid && window.PlumeAndroid.copiePossible && window.PlumeAndroid.copiePossible());
+  }
+  function copier() {
+    clearTimeout(copiePrevue);
+    copiePrevue = null;
+    if (Object.keys(etat.exos).length || etat.testFait) window.PlumeAndroid.copier(JSON.stringify(etat, null, 2));
+  }
+  function prevoirCopie() {
+    if (!copieAutomatique()) return;
+    clearTimeout(copiePrevue);
+    copiePrevue = setTimeout(copier, 1500);
+  }
+  document.addEventListener("visibilitychange", function () { if (document.hidden && copiePrevue) copier(); });
 
   // Demande au navigateur de ne pas effacer nos données quand il manque de place.
   function demanderPersistance() {
@@ -178,6 +197,7 @@
   }
 
   var etat = charger();
+  prevoirCopie();
 
   function suiviExo(id) {
     return etat.exos[id] || { boite: 0, du: 0, vus: 0, justes: 0 };
@@ -1070,6 +1090,7 @@
     if (window.PlumeAndroid) html += '<p class="note">Elle reste dans l\'application et n\'est jamais envoyée sur Internet. Avant de désinstaller l\'application ou de changer de téléphone, exportez-la.</p>';
     else if (stockage.persistant === true) html += '<p class="note">Stockage protégé : le navigateur s\'est engagé à ne pas effacer ces données automatiquement.</p>';
     else if (stockage.persistant === false) html += '<p class="note">Stockage non protégé : le navigateur peut effacer ces données s\'il manque de place. Pensez à exporter.</p>';
+    if (copieAutomatique()) html += '<p class="note">Une copie est aussi gardée dans le dossier Documents/Plume de ce téléphone, même si vous désinstallez l\'application. Pour la reprendre : Importer, puis choisissez le fichier le plus récent.</p>';
     html += '<div class="ligne-boutons"><button class="bouton petit principal" data-action="exporter">Exporter (fichier .json)</button>'
       + '<label class="bouton petit">Importer<input type="file" accept="application/json,.json" data-action="importer" hidden></label>'
       + '<button class="bouton petit danger" data-action="reinitialiser">Réinitialiser</button></div></div>';
