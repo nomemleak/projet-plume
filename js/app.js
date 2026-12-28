@@ -757,7 +757,9 @@
       html += "<h1>Bienvenue</h1>"
         + '<div class="carte-continuer"><span class="etiquette">Pour commencer</span><h2>Trouvez votre niveau</h2>'
         + '<p class="regle-resume">' + taille + " questions pour repérer ce que vous savez déjà.</p>"
-        + '<div class="ligne-boutons">' + lien("/test", "Passer le test", "bouton principal") + lien("/session/a-a", "Partir de zéro", "bouton") + "</div></div>";
+        + '<div class="ligne-boutons">' + lien("/test", "Passer le test", "bouton principal") + lien("/session/a-a", "Partir de zéro", "bouton") + "</div></div>"
+        + '<div class="reprise"><span>Vous aviez déjà l\'application ?</span><label class="bouton petit">Retrouver ma progression'
+        + '<input type="file" accept="application/json,.json" data-action="importer" hidden></label></div>';
     } else {
       html += "<h1>Aujourd'hui</h1>" + '<p class="sous-titre">' + (!serie ? "Quelques minutes suffisent."
         : etat.dernierJour === aujourdhui() ? "C'est fait pour aujourd'hui, bravo !"
@@ -1087,7 +1089,7 @@
     } else {
       html += '<p class="etat-ko">✘ Ce navigateur refuse d\'enregistrer (navigation privée ou stockage plein). Votre progression sera perdue à la fermeture de la page : exportez-la.</p>';
     }
-    if (window.PlumeAndroid) html += '<p class="note">Elle reste dans l\'application et n\'est jamais envoyée sur Internet. Avant de désinstaller l\'application ou de changer de téléphone, exportez-la.</p>';
+    if (window.PlumeAndroid) html += '<p class="note">Elle n\'est jamais envoyée sur Internet. Avant de ' + (copieAutomatique() ? "" : "désinstaller l'application ou de ") + 'changer de téléphone, exportez-la.</p>';
     else if (stockage.persistant === true) html += '<p class="note">Stockage protégé : le navigateur s\'est engagé à ne pas effacer ces données automatiquement.</p>';
     else if (stockage.persistant === false) html += '<p class="note">Stockage non protégé : le navigateur peut effacer ces données s\'il manque de place. Pensez à exporter.</p>';
     if (copieAutomatique()) html += '<p class="note">Une copie est aussi gardée dans le dossier Documents/Plume de ce téléphone, même si vous désinstallez l\'application. Pour la reprendre : Importer, puis choisissez le fichier le plus récent.</p>';
