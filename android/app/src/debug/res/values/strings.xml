@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-  <!-- L'APK d'essai s'installe à côté de la version publiée : un autre nom évite de les confondre. -->
-  <string name="nom_app">Plume essai</string>
-</resources>

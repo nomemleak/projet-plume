@@ -45,15 +45,18 @@ On peut aussi ouvrir le dossier `android/` dans Android Studio.
 
 Le workflow `.github/workflows/android.yml` construit l'APK sans rien installer :
 
-- **À chaque push** : un APK d'essai, publié dans les *Releases* sous un lien fixe :
-  `…/releases/download/essai/plume-essai.apk` pour la branche principale, et
-  `…/releases/download/essai-<branche>/plume-essai.apk` pour une branche `android-…`. Pour une
-  *pull request*, il est seulement en bas de la page de l'exécution (onglet *Actions*). Il s'appelle « Plume essai », s'installe à côté de la version publiée et se
-  met à jour par-dessus le précédent. Sa clé (`app/essai.keystore`) est publique : n'installer que
-  les APK d'essai qui viennent de ce dépôt.
-- **Quand on pousse une étiquette `android-…`** : un APK signé, joint à une *release* GitHub.
+- **À chaque push** : un APK automatique, publié dans les *Releases* (une par branche, remplacée à
+  chaque fois). Il se met à jour par-dessus le précédent et garde la progression. Sa clé
+  (`app/essai.keystore`) est publique : ne l'installer que depuis ce dépôt. Pour une
+  *pull request*, il est seulement en bas de la page de l'exécution (onglet *Actions*).
+- **Quand on pousse une étiquette `android-…`** : un APK signé avec la clé privée du projet, joint à
+  sa propre *release*. C'est la version à recommander au public. Elle a un autre identifiant que
+  l'APK automatique : pour passer de l'un à l'autre, exporter puis importer la progression.
   Augmenter d'abord `versionCode` et `versionName` dans `app/build.gradle.kts`, puis
   `git tag android-0.1.0 && git push origin android-0.1.0`.
+
+Dans les deux cas, `…/releases/latest/download/plume.apk` mène toujours au bon fichier : la dernière
+version signée ou, tant qu'il n'y en a pas, le dernier APK automatique.
 
 ### Clé de signature (une seule fois)
 

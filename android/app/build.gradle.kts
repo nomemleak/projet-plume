@@ -21,7 +21,7 @@ android {
   // d'environnement (voir android/README.md) et ne sont jamais dans le dépôt.
   val fichierCle = System.getenv("PLUME_CLE_FICHIER")
   signingConfigs {
-    // Clé des APK d'essai, publique et toujours la même : un nouvel APK d'essai s'installe
+    // Clé des APK automatiques, publique et toujours la même : un nouvel APK s'installe
     // par-dessus l'ancien et garde la progression. Elle ne signe jamais la version publiée.
     getByName("debug") {
       storeFile = file("essai.keystore")
@@ -39,9 +39,10 @@ android {
 
   buildTypes {
     debug {
+      // Identifiant à part : la version signée du projet pourra s'installer sans conflit de clé.
       applicationIdSuffix = ".essai"
-      // Le numéro de construction de GitHub distingue les APK d'essai dans les réglages du téléphone.
-      versionNameSuffix = "-essai" + (System.getenv("GITHUB_RUN_NUMBER")?.let { ".$it" } ?: "")
+      // Le numéro de construction de GitHub, visible dans les réglages du téléphone.
+      versionNameSuffix = System.getenv("GITHUB_RUN_NUMBER")?.let { ".$it" } ?: "-local"
     }
     release {
       signingConfig = signingConfigs.findByName("publication")
