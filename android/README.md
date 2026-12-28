@@ -45,8 +45,10 @@ On peut aussi ouvrir le dossier `android/` dans Android Studio.
 
 Le workflow `.github/workflows/android.yml` construit l'APK sans rien installer :
 
-- **À chaque modification** : un APK d'essai, à télécharger en bas de la page de l'exécution
-  (onglet *Actions*). Il s'appelle « Plume essai », s'installe à côté de la version publiée et se
+- **À chaque push** : un APK d'essai, publié dans les *Releases* sous un lien fixe :
+  `…/releases/download/essai/plume-essai.apk` pour la branche principale, et
+  `…/releases/download/essai-<branche>/plume-essai.apk` pour une branche `android-…`. Pour une
+  *pull request*, il est seulement en bas de la page de l'exécution (onglet *Actions*). Il s'appelle « Plume essai », s'installe à côté de la version publiée et se
   met à jour par-dessus le précédent. Sa clé (`app/essai.keystore`) est publique : n'installer que
   les APK d'essai qui viennent de ce dépôt.
 - **Quand on pousse une étiquette `android-…`** : un APK signé, joint à une *release* GitHub.
