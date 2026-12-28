@@ -38,6 +38,42 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
+  # Une seule préversion par branche, au lien fixe, remplacée à chaque push. Jamais pour une
+  # pull request : son code n'a pas encore été relu.
+  release-essai:
+    name: Release d'essai
+    needs: essai
+    if: ${{ github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: plume-android-essai
+      - name: Publier l'APK d'essai
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PRINCIPALE: ${{ github.event.repository.default_branch }}
+        run: |
+          mv app-debug.apk plume-essai.apk
+          etiquette=essai
+          if [ "$GITHUB_REF_NAME" != "$PRINCIPALE" ]; then etiquette="essai-${GITHUB_REF_NAME//\//-}"; fi
+          titre="Plume essai $GITHUB_RUN_NUMBER ($GITHUB_REF_NAME)"
+          printf '%s\n\n%s\n' \
+            "APK d'essai construit automatiquement depuis le commit $GITHUB_SHA. Android 8 ou plus." \
+            "Il s'installe par-dessus l'APK d'essai précédent et garde la progression." > notes.md
+          if gh release view "$etiquette" > /dev/null 2>&1; then
+            gh api --silent --method PATCH "repos/$GH_REPO/git/refs/tags/$etiquette" -f sha="$GITHUB_SHA" -F force=true \
+              || echo "::warning::L'étiquette $etiquette n'a pas pu être déplacée ; l'APK est bien à jour."
+            gh release upload "$etiquette" plume-essai.apk --clobber
+            gh release edit "$etiquette" --title "$titre" --notes-file notes.md
+          else
+            gh release create "$etiquette" plume-essai.apk --prerelease --target "$GITHUB_SHA" \
+              --title "$titre" --notes-file notes.md
+          fi
+
   publication:
     name: APK signé
     if: ${{ startsWith(github.ref, 'refs/tags/android-') }}

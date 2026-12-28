@@ -38,7 +38,11 @@ android {
   }
 
   buildTypes {
-    debug { applicationIdSuffix = ".essai" }
+    debug {
+      applicationIdSuffix = ".essai"
+      // Le numéro de construction de GitHub distingue les APK d'essai dans les réglages du téléphone.
+      versionNameSuffix = "-essai" + (System.getenv("GITHUB_RUN_NUMBER")?.let { ".$it" } ?: "")
+    }
     release {
       signingConfig = signingConfigs.findByName("publication")
       isMinifyEnabled = true
