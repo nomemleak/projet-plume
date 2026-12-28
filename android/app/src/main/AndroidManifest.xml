@@ -2,6 +2,13 @@
 <!-- Aucune permission : ni Internet, ni stockage. Tout le site est dans l'APK. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+  <!-- Pour trouver la synthèse vocale du téléphone (Android 11 et plus). Ce n'est pas une permission. -->
+  <queries>
+    <intent>
+      <action android:name="android.intent.action.TTS_SERVICE" />
+    </intent>
+  </queries>
+
   <application
     android:allowBackup="true"
     android:icon="@mipmap/ic_launcher"

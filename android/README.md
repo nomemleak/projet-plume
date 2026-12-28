@@ -7,6 +7,9 @@ Variante Android de La Plume de Diderot : une application native minimale (Kotli
 - La progression reste dans l'application (localStorage de la WebView), comme sur le site.
 - Export / import de la progression : sélecteurs de fichiers du système (pont `PlumeAndroid`
   utilisé par `js/app.js`).
+- Dictée et bouton « Écouter » : la WebView n'a pas de synthèse vocale, le même pont utilise donc
+  celle du téléphone. S'il n'a pas de voix française, l'application indique que la dictée n'est
+  pas disponible.
 - Les liens externes s'ouvrent dans le navigateur ; les liens vers plumedediderot.fr restent
   dans la version embarquée.
 - Thème clair/sombre selon le réglage du téléphone (Android 10 et plus). Android 8 minimum.
@@ -32,6 +35,30 @@ toute modification du contenu.
 
 On peut aussi ouvrir le dossier `android/` dans Android Studio.
 
+## Construire sur GitHub
+
+Le workflow `.github/workflows/android.yml` construit l'APK sans rien installer :
+
+- **À chaque modification** : un APK d'essai, à télécharger en bas de la page de l'exécution
+  (onglet *Actions*). Sa clé change à chaque fois : pour installer un nouvel APK d'essai, il faut
+  désinstaller l'ancien, ce qui efface la progression (l'exporter avant).
+- **Quand on pousse une étiquette `android-…`** : un APK signé, joint à une *release* GitHub.
+  Augmenter d'abord `versionCode` et `versionName` dans `app/build.gradle.kts`, puis
+  `git tag android-0.1.0 && git push origin android-0.1.0`.
+
+### Clé de signature (une seule fois)
+
+```bash
+keytool -genkeypair -keystore plume.jks -alias plume -keyalg RSA -keysize 4096 -validity 10000
+base64 -w0 plume.jks      # macOS : base64 -i plume.jks
+```
+
+Dans *Settings → Secrets and variables → Actions* du dépôt, créer `PLUME_CLE_BASE64` (le résultat
+de `base64`), `PLUME_CLE_MOT_DE_PASSE` et `PLUME_CLE_ALIAS` (`plume`).
+
+**Garder une copie de `plume.jks` et du mot de passe en lieu sûr** : sans cette clé, plus aucune
+mise à jour ne pourra s'installer par-dessus l'application.
+
 ## Fonctionnement
 
 `MainActivity.kt` sert les fichiers des assets sous l'adresse fictive
@@ -40,6 +67,6 @@ On peut aussi ouvrir le dossier `android/` dans Android Studio.
 
 ## Reste à faire
 
-- Clé de signature et build `release` (`./gradlew assembleRelease`).
+- Créer la clé de signature et publier la première version (voir plus haut).
 - Fiche F-Droid (métadonnées, captures) et/ou publication sur d'autres magasins.
 - Écran de démarrage, raccourcis d'application, partage d'une règle.

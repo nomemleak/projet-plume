@@ -7,6 +7,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.speech.tts.TextToSpeech
 import android.view.WindowInsets
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
@@ -19,6 +20,8 @@ import android.widget.Toast
 import android.window.OnBackInvokedDispatcher
 import java.io.FileNotFoundException
 import java.io.InputStream
+import java.util.Locale
+import org.json.JSONArray
 
 /**
  * La Plume de Diderot pour Android : une WebView qui affiche le site embarqué
@@ -33,6 +36,11 @@ class MainActivity : Activity() {
   private lateinit var web: WebView
   private var choixFichier: ValueCallback<Array<Uri>>? = null
   private var contenuAEnregistrer: String? = null
+
+  private var voix: TextToSpeech? = null
+  /** null tant que la synthèse vocale démarre, puis vrai si elle sait lire le français. */
+  @Volatile private var voixFrancaise: Boolean? = null
+  private var lectureEnAttente: (() -> Unit)? = null
 
   @SuppressLint("SetJavaScriptEnabled")
   override fun onCreate(etat: Bundle?) {
@@ -64,6 +72,7 @@ class MainActivity : Activity() {
     web.addJavascriptInterface(Pont(), "PlumeAndroid")
     web.webViewClient = Client()
     web.webChromeClient = Chrome()
+    voix = TextToSpeech(this) { statut -> runOnUiThread { preparerVoix(statut) } }
 
     if (Build.VERSION.SDK_INT >= 33) {
       onBackInvokedDispatcher.registerOnBackInvokedCallback(
@@ -86,10 +95,83 @@ class MainActivity : Activity() {
     if (web.canGoBack()) web.goBack() else finish()
   }
 
-  /* ---------- Fichiers : export et import de la progression ---------- */
+  override fun onStop() {
+    super.onStop()
+    taire()
+  }
 
-  /** Appelé par js/app.js à la place du téléchargement d'un Blob, impossible en WebView. */
+  override fun onDestroy() {
+    voix?.shutdown()
+    voix = null
+    super.onDestroy()
+  }
+
+  /* ---------- Lecture à voix haute : dictée et leçons ---------- */
+
+  private fun preparerVoix(statut: Int) {
+    val moteur = voix
+    val francais = statut == TextToSpeech.SUCCESS && moteur != null &&
+      moteur.setLanguage(Locale.FRANCE) >= TextToSpeech.LANG_AVAILABLE
+    if (francais) choisirVoixLocale(moteur!!)
+    voixFrancaise = francais
+    if (francais) lectureEnAttente?.invoke()
+    lectureEnAttente = null
+  }
+
+  /** Certaines voix passent par Internet : on préfère une voix installée sur le téléphone. */
+  private fun choisirVoixLocale(moteur: TextToSpeech) {
+    try {
+      if (moteur.voice?.isNetworkConnectionRequired != true) return
+      moteur.voices
+        ?.filter {
+          it.locale.isO3Language == "fra" && !it.isNetworkConnectionRequired &&
+            TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty()
+        }
+        ?.maxByOrNull { if (it.locale.isO3Country == "FRA") 1 else 0 }
+        ?.let { moteur.voice = it }
+    } catch (e: RuntimeException) {
+      // Quelques moteurs ne savent pas donner la liste de leurs voix : on garde celle par défaut.
+    }
+  }
+
+  private fun lire(morceaux: List<String>, vitesse: Float) {
+    if (voixFrancaise == null) {
+      lectureEnAttente = { lire(morceaux, vitesse) }
+      return
+    }
+    val moteur = voix ?: return
+    moteur.setSpeechRate(vitesse)
+    moteur.stop()
+    morceaux.forEachIndexed { i, texte ->
+      if (i > 0) moteur.playSilentUtterance(PAUSE_MS, TextToSpeech.QUEUE_ADD, "pause-$i")
+      moteur.speak(texte, TextToSpeech.QUEUE_ADD, null, "morceau-$i")
+    }
+  }
+
+  private fun taire() {
+    lectureEnAttente = null
+    voix?.stop()
+  }
+
+  /* ---------- Pont appelé par js/app.js ---------- */
+
+  /** Ce que la WebView ne sait pas faire : télécharger un Blob, lire à voix haute. */
   inner class Pont {
+    /** Faux seulement si l'on sait que le téléphone n'a pas de voix française. */
+    @JavascriptInterface
+    fun voixDisponible(): Boolean = voixFrancaise != false
+
+    @JavascriptInterface
+    fun lire(morceaux: String, vitesse: Float) {
+      val textes = JSONArray(morceaux).let { liste -> List(liste.length()) { liste.getString(it) } }
+      runOnUiThread { this@MainActivity.lire(textes, vitesse) }
+    }
+
+    @JavascriptInterface
+    fun taire() {
+      runOnUiThread { this@MainActivity.taire() }
+    }
+
     @JavascriptInterface
     fun enregistrer(nom: String, contenu: String) {
       runOnUiThread {
@@ -106,6 +188,8 @@ class MainActivity : Activity() {
       }
     }
   }
+
+  /* ---------- Fichiers : export et import de la progression ---------- */
 
   @Deprecated("API Activity simple, sans dépendance AndroidX")
   override fun onActivityResult(code: Int, resultat: Int, donnees: Intent?) {
@@ -231,5 +315,6 @@ class MainActivity : Activity() {
     const val SITE_PUBLIC = "plumedediderot.fr"
     const val CODE_FICHIER = 1
     const val CODE_ENREGISTRER = 2
+    const val PAUSE_MS = 250L
   }
 }

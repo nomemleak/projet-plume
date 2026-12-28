@@ -17,8 +17,21 @@ android {
     versionName = "0.1.0"
   }
 
+  // Signature de la version publiée : la clé et ses mots de passe viennent de variables
+  // d'environnement (voir android/README.md) et ne sont jamais dans le dépôt.
+  val fichierCle = System.getenv("PLUME_CLE_FICHIER")
+  signingConfigs {
+    if (!fichierCle.isNullOrEmpty()) create("publication") {
+      storeFile = file(fichierCle)
+      storePassword = System.getenv("PLUME_CLE_MOT_DE_PASSE")
+      keyAlias = System.getenv("PLUME_CLE_ALIAS")
+      keyPassword = System.getenv("PLUME_CLE_MOT_DE_PASSE")
+    }
+  }
+
   buildTypes {
     release {
+      signingConfig = signingConfigs.findByName("publication")
       isMinifyEnabled = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
     }

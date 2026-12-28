@@ -1710,12 +1710,28 @@
     return melanger(parRegle).slice(0, TAILLE_DICTEE);
   }
 
+  // La WebView d'Android n'a pas de synthèse vocale : dans l'application, le pont
+  // PlumeAndroid utilise celle du téléphone.
+  function pontVocal() {
+    return window.PlumeAndroid && typeof window.PlumeAndroid.lire === "function" ? window.PlumeAndroid : null;
+  }
+
   function lectureVocale() {
+    var pont = pontVocal();
+    if (pont) return pont.voixDisponible();
     return "speechSynthesis" in window && typeof window.SpeechSynthesisUtterance === "function";
+  }
+
+  function taire() {
+    var pont = pontVocal();
+    if (pont) pont.taire();
+    else if (lectureVocale()) window.speechSynthesis.cancel();
   }
 
   // Lit un ou plusieurs morceaux de texte à la suite (une courte pause les sépare).
   function lire(morceaux, vitesse) {
+    var pont = pontVocal();
+    if (pont) return pont.lire(JSON.stringify(morceaux), vitesse);
     var voix = window.speechSynthesis.getVoices().filter(function (v) { return /^fr/i.test(v.lang); });
     window.speechSynthesis.cancel();
     morceaux.forEach(function (texte) {
@@ -1750,7 +1766,7 @@
       + icone('<path d="M5 10v4h3l4 3.5v-11L8 10z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>') + "Écouter</button>" : "";
   }
   function ecouterPhrase(bouton) {
-    var voix = window.speechSynthesis.getVoices();
+    var voix = pontVocal() ? [] : window.speechSynthesis.getVoices();
     // Une voix étrangère lirait le français de travers : mieux vaut le dire.
     if (voix.length && !voix.some(function (v) { return /^fr/i.test(v.lang); })) {
       bouton.disabled = true;
@@ -1792,7 +1808,7 @@
     var q = session.file[session.index];
     var champ = document.getElementById("saisie");
     if (!motsDe(champ.value).length) { champ.focus(); return; }
-    if (lectureVocale()) window.speechSynthesis.cancel();
+    taire();
     var c = comparerDictee(q.texte, champ.value);
     repondre(c.juste, { saisie: champ.value, marquee: c.marquee });
   }
@@ -1824,7 +1840,7 @@
   }
 
   function suivant() {
-    if (lectureVocale()) window.speechSynthesis.cancel();
+    taire();
     session.index++;
     if (session.index >= session.file.length) return vueBilan();
     vueQuestion();
@@ -2190,7 +2206,7 @@
     var parts = chemin.split("/").filter(Boolean);
     envoyerCompteur(session, false);
     session = null;
-    if (lectureVocale()) window.speechSynthesis.cancel();
+    taire();
     switch (parts[0]) {
       case "cours": return parts[1] ? vueCategorie(parts[1]) : vueCours(false);
       case "fle": return vueFle(parts[1], parts[2] === "plus-loin");

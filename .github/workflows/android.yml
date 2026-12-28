@@ -1,0 +1,75 @@
+name: Application Android
+
+on:
+  push:
+    branches: [main, "android-**"]
+    tags: ["android-*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  essai:
+    name: APK d'essai
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Construire et vérifier le site
+        run: |
+          python3 -I outils/construire.py
+          node outils/verifier_contenu.js
+      - name: Construire l'APK
+        working-directory: android
+        run: ./gradlew --no-daemon assembleDebug
+      - uses: actions/upload-artifact@v7
+        with:
+          name: plume-android-essai
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+  publication:
+    name: APK signé
+    if: ${{ startsWith(github.ref, 'refs/tags/android-') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Construire et vérifier le site
+        run: |
+          python3 -I outils/construire.py
+          node outils/verifier_contenu.js
+      - name: Construire l'APK signé
+        working-directory: android
+        env:
+          CLE_BASE64: ${{ secrets.PLUME_CLE_BASE64 }}
+          PLUME_CLE_MOT_DE_PASSE: ${{ secrets.PLUME_CLE_MOT_DE_PASSE }}
+          PLUME_CLE_ALIAS: ${{ secrets.PLUME_CLE_ALIAS }}
+          PLUME_CLE_FICHIER: ${{ runner.temp }}/plume.jks
+        run: |
+          if [ -z "$CLE_BASE64" ]; then
+            echo "::error::Clé de signature absente : voir android/README.md."
+            exit 1
+          fi
+          printf '%s' "$CLE_BASE64" | base64 -d > "$PLUME_CLE_FICHIER"
+          ./gradlew --no-daemon assembleRelease
+          mv app/build/outputs/apk/release/app-release.apk "../plume-$GITHUB_REF_NAME.apk"
+      - name: Publier la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "plume-$GITHUB_REF_NAME.apk" --title "Plume pour Android ($GITHUB_REF_NAME)" --generate-notes
