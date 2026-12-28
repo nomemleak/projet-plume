@@ -3,11 +3,14 @@ package fr.plumedediderot
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.ContentValues
 import android.content.Intent
 import android.graphics.Insets
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.DocumentsContract
+import android.provider.MediaStore
 import android.speech.tts.TextToSpeech
 import android.view.WindowInsets
 import android.webkit.JavascriptInterface
@@ -164,8 +167,15 @@ class MainActivity : Activity() {
 
   /* ---------- Pont appelé par js/app.js ---------- */
 
-  /** Ce que la WebView ne sait pas faire : télécharger un Blob, lire à voix haute. */
+  /** Ce que la WebView ne sait pas faire : écrire un fichier, lire à voix haute. */
   inner class Pont {
+    @JavascriptInterface
+    fun copiePossible(): Boolean = Build.VERSION.SDK_INT >= 29
+
+    // Appelé hors du fil principal : l'écriture ne bloque pas l'affichage.
+    @JavascriptInterface
+    fun copier(contenu: String) = copierProgression(contenu)
+
     /** Faux seulement si l'on sait que le téléphone n'a pas de voix française. */
     @JavascriptInterface
     fun voixDisponible(): Boolean = voixFrancaise != false
@@ -196,6 +206,43 @@ class MainActivity : Activity() {
         }
       }
     }
+  }
+
+  /* ---------- Copie automatique de la progression ---------- */
+
+  /**
+   * Copie la progression dans Documents/Plume, que la désinstallation n'efface pas. À partir
+   * d'Android 10, une application n'a besoin d'aucune permission pour ses propres fichiers.
+   * Après une réinstallation, l'ancienne copie ne lui appartient plus : Android en crée une
+   * autre à côté, sans l'écraser.
+   */
+  @Synchronized
+  private fun copierProgression(contenu: String) {
+    if (Build.VERSION.SDK_INT < 29) return
+    val memoire = getPreferences(MODE_PRIVATE)
+    val connue = memoire.getString(CLE_COPIE, null)
+    if (connue != null && ecrire(Uri.parse(connue), contenu)) return
+    val fichier = ContentValues().apply {
+      put(MediaStore.MediaColumns.DISPLAY_NAME, "progression-plume.json")
+      put(MediaStore.MediaColumns.MIME_TYPE, "application/json")
+      put(MediaStore.MediaColumns.RELATIVE_PATH, DOSSIER_COPIE)
+    }
+    val nouvelle = try {
+      contentResolver.insert(MediaStore.Files.getContentUri("external"), fichier)
+    } catch (e: RuntimeException) {
+      null // stockage indisponible : la progression reste enregistrée dans l'application
+    }
+    if (nouvelle != null && ecrire(nouvelle, contenu)) {
+      memoire.edit().putString(CLE_COPIE, nouvelle.toString()).apply()
+    }
+  }
+
+  /** Faux si le fichier a été supprimé, ou s'il date d'une installation précédente. */
+  private fun ecrire(uri: Uri, contenu: String): Boolean = try {
+    contentResolver.openOutputStream(uri, "wt")!!.use { it.write(contenu.toByteArray()) }
+    true
+  } catch (e: Exception) {
+    false
   }
 
   /* ---------- Fichiers : export et import de la progression ---------- */
@@ -236,6 +283,9 @@ class MainActivity : Activity() {
       val intention = Intent(Intent.ACTION_OPEN_DOCUMENT)
         .addCategory(Intent.CATEGORY_OPENABLE)
         .setType("*/*")
+        // Ouvre directement le dossier de la copie automatique, s'il existe.
+        .putExtra(DocumentsContract.EXTRA_INITIAL_URI, DocumentsContract.buildDocumentUri(
+          "com.android.externalstorage.documents", "primary:$DOSSIER_COPIE"))
       return try {
         startActivityForResult(intention, CODE_FICHIER)
         true
@@ -325,5 +375,7 @@ class MainActivity : Activity() {
     const val CODE_FICHIER = 1
     const val CODE_ENREGISTRER = 2
     const val PAUSE_MS = 250L
+    const val DOSSIER_COPIE = "Documents/Plume"
+    const val CLE_COPIE = "copie"
   }
 }
