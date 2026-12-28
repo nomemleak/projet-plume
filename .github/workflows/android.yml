@@ -38,7 +38,7 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
-  # Une seule préversion par branche, au lien fixe, remplacée à chaque push. Jamais pour une
+  # Une seule release par branche, au lien fixe, remplacée à chaque push. Jamais pour une
   # pull request : son code n'a pas encore été relu.
   release-essai:
     name: Release d'essai
@@ -60,18 +60,23 @@ jobs:
           mv app-debug.apk plume-essai.apk
           etiquette=essai
           if [ "$GITHUB_REF_NAME" != "$PRINCIPALE" ]; then etiquette="essai-${GITHUB_REF_NAME//\//-}"; fi
-          titre="Plume essai $GITHUB_RUN_NUMBER ($GITHUB_REF_NAME)"
-          printf '%s\n\n%s\n' \
-            "APK d'essai construit automatiquement depuis le commit $GITHUB_SHA. Android 8 ou plus." \
-            "Il s'installe par-dessus l'APK d'essai précédent et garde la progression." > notes.md
+          titre="Plume pour Android, essai $GITHUB_RUN_NUMBER ($(TZ=Europe/Paris date +%d/%m/%Y))"
+          printf '%s\n\n' \
+            "**Téléchargez \`plume-essai.apk\` ci-dessous** et ouvrez-le sur votre téléphone (Android 8 ou plus)." \
+            "Il s'installe par-dessus l'APK d'essai précédent et garde la progression." \
+            "Construit automatiquement depuis la branche \`$GITHUB_REF_NAME\`, commit $GITHUB_SHA." > notes.md
+          # « Latest » tant qu'aucune version signée (étiquette android-…) n'est publiée.
+          signees=$(gh api "repos/$GH_REPO/releases?per_page=100" --jq '[.[] | select(.tag_name | startswith("android-"))] | length')
+          derniere=true
+          if [ "$signees" != 0 ]; then derniere=false; fi
           if gh release view "$etiquette" > /dev/null 2>&1; then
             gh api --silent --method PATCH "repos/$GH_REPO/git/refs/tags/$etiquette" -f sha="$GITHUB_SHA" -F force=true \
               || echo "::warning::L'étiquette $etiquette n'a pas pu être déplacée ; l'APK est bien à jour."
             gh release upload "$etiquette" plume-essai.apk --clobber
-            gh release edit "$etiquette" --title "$titre" --notes-file notes.md
+            gh release edit "$etiquette" --title "$titre" --notes-file notes.md --prerelease=false --latest="$derniere"
           else
-            gh release create "$etiquette" plume-essai.apk --prerelease --target "$GITHUB_SHA" \
-              --title "$titre" --notes-file notes.md
+            gh release create "$etiquette" plume-essai.apk --target "$GITHUB_SHA" \
+              --title "$titre" --notes-file notes.md --latest="$derniere"
           fi
 
   publication:
